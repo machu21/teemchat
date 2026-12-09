@@ -9,6 +9,11 @@ interface NeoModalProps {
   title: string;
   children: React.ReactNode;
   maxWidth?: string;
+  /**
+   * Blur what's behind the overlay. Turn it off over the live game canvas: the
+   * browser re-blurs every frame there, which costs a lot of frame rate.
+   */
+  blurBackdrop?: boolean;
 }
 
 export const NeoModal: React.FC<NeoModalProps> = ({
@@ -17,6 +22,7 @@ export const NeoModal: React.FC<NeoModalProps> = ({
   title,
   children,
   maxWidth = '500px',
+  blurBackdrop = true,
 }) => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -35,7 +41,10 @@ export const NeoModal: React.FC<NeoModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className={styles.overlay} onClick={onClose}>
+    <div
+      className={`${styles.overlay} ${blurBackdrop ? styles.overlayBlur : styles.overlaySolid}`}
+      onClick={onClose}
+    >
       <div
         className={styles.modalContainer}
         role="dialog"

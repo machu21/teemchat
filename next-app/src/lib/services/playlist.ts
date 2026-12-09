@@ -13,8 +13,12 @@ const DB_VERSION = 1;
 
 const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
-function getTrackMetaKey(title: string, artist: string): string {
-  return `meta:${(title || '').trim().toLowerCase()}::${(artist || '').trim().toLowerCase()}`;
+/**
+ * Cache key for a track's audio by name. Scoped to the space: two spaces with a
+ * track of the same title and artist must never play each other's uploads.
+ */
+function getTrackMetaKey(spaceId: string, title: string, artist: string): string {
+  return `meta:${spaceId}:${(title || '').trim().toLowerCase()}::${(artist || '').trim().toLowerCase()}`;
 }
 
 function openAudioDB(): Promise<IDBDatabase | null> {
@@ -89,6 +93,14 @@ function getLocalCustomTracks(spaceId: string): PlaylistTrack[] {
 
 const AUDIO_BUCKET = 'space-audio';
 
+/** "mm:ss" for the music player. Bad input shows 00:00. */
+export function formatTrackTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+}
+
 /**
  * Normalize a stored cloud audio URL into one that is valid right now.
  * - `blob:` URLs are tab-local and returned unchanged (callers restore them from IndexedDB).
@@ -139,9 +151,31 @@ export class PlaylistService {
   static currentTime: number = 0;
   static duration: number = 0;
   static playlist: PlaylistTrack[] = [];
+  /**
+   * The space whose music this tab is playing, and a counter bumped on every load and
+   * reset. Async work (a slow load, an upload) checks them when it resumes, so music
+   * from a space you already left never lands in, or plays in, the next one.
+   */
+  private static activeSpaceId: string | null = null;
+  private static generation = 0;
 
   static onStateChanged?: () => void;
-  static onTimeUpdate?: (currentTime: number, duration: number) => void;
+  /**
+   * Playback-position listeners. Only the small progress bar subscribes, so the
+   * ~4 Hz `timeupdate` ticks never re-render the whole space page.
+   */
+  private static timeListeners = new Set<(currentTime: number, duration: number) => void>();
+
+  static subscribeTime(fn: (currentTime: number, duration: number) => void): () => void {
+    this.timeListeners.add(fn);
+    return () => {
+      this.timeListeners.delete(fn);
+    };
+  }
+
+  private static emitTime() {
+    for (const fn of this.timeListeners) fn(this.currentTime, this.duration);
+  }
 
   private static createLiveObjectUrl(blob: Blob): string {
     if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
@@ -156,7 +190,7 @@ export class PlaylistService {
     track: PlaylistTrack,
     fallbackIds: string[] = []
   ): Promise<Blob | null> {
-    const metaKey = getTrackMetaKey(track.title, track.artist);
+    const metaKey = getTrackMetaKey(track.spaceId, track.title, track.artist);
     const candidateKeys = [track.id, metaKey, ...fallbackIds];
 
     for (const key of candidateKeys) {
@@ -188,9 +222,7 @@ export class PlaylistService {
           if (this.audio) {
             this.currentTime = this.audio.currentTime || 0;
             this.duration = this.audio.duration || this.currentTrack?.durationSeconds || 0;
-            if (this.onTimeUpdate) {
-              this.onTimeUpdate(this.currentTime, this.duration);
-            }
+            this.emitTime();
           }
         };
         this.audio.onloadedmetadata = () => {
@@ -247,6 +279,9 @@ export class PlaylistService {
 
   static async loadPlaylist(spaceId: string): Promise<void> {
     this.init();
+    const gen = ++this.generation;
+    this.activeSpaceId = spaceId;
+    const stale = () => gen !== this.generation;
     let cloudTracks: PlaylistTrack[] = [];
 
     // 1. Fetch cloud-persisted tracks from Supabase with timeout guard
@@ -283,7 +318,7 @@ export class PlaylistService {
     const localIdsByMeta = new Map<string, string[]>();
 
     for (const track of localTracks) {
-      const metaKey = getTrackMetaKey(track.title, track.artist);
+      const metaKey = getTrackMetaKey(track.spaceId, track.title, track.artist);
       const list = localIdsByMeta.get(metaKey) || [];
       list.push(track.id);
       localIdsByMeta.set(metaKey, list);
@@ -298,7 +333,7 @@ export class PlaylistService {
 
     // 3. Restore IndexedDB audio blobs for cloudTracks that have local blob URLs or cached blobs
     for (const cTrack of cloudTracks) {
-      const metaKey = getTrackMetaKey(cTrack.title, cTrack.artist);
+      const metaKey = getTrackMetaKey(cTrack.spaceId, cTrack.title, cTrack.artist);
       const fallbackLocalIds = localIdsByMeta.get(metaKey) || [];
       const blob = await this.resolveTrackBlob(cTrack, fallbackLocalIds);
 
@@ -320,6 +355,9 @@ export class PlaylistService {
       }
     }
 
+    // Left (or reloaded) this space while waiting: the newer load owns the playlist now
+    if (stale()) return;
+
     // 4. Merge: Default Presets + Cloud Tracks + Local Custom Tracks
     // Deduplicate by BOTH track.id AND normalized (title, artist) metaKey
     const presets = defaultPlaylistPresets(spaceId);
@@ -331,7 +369,7 @@ export class PlaylistService {
     }
 
     const addOrMergeCustomTrack = (track: PlaylistTrack) => {
-      const metaKey = getTrackMetaKey(track.title, track.artist);
+      const metaKey = getTrackMetaKey(track.spaceId, track.title, track.artist);
       const existingIdForMeta = customMetaToId.get(metaKey);
 
       if (trackMap.has(track.id)) {
@@ -385,10 +423,10 @@ export class PlaylistService {
     }
 
     if (this.currentTrack) {
-      const curMeta = getTrackMetaKey(this.currentTrack.title, this.currentTrack.artist);
+      const curMeta = getTrackMetaKey(this.currentTrack.spaceId, this.currentTrack.title, this.currentTrack.artist);
       const matched =
         this.playlist.find((t) => t.id === this.currentTrack?.id) ||
-        this.playlist.find((t) => !t.isDefaultPreset && getTrackMetaKey(t.title, t.artist) === curMeta);
+        this.playlist.find((t) => !t.isDefaultPreset && getTrackMetaKey(t.spaceId, t.title, t.artist) === curMeta);
       if (matched) {
         this.currentTrack = matched;
         this.duration = matched.durationSeconds;
@@ -405,6 +443,8 @@ export class PlaylistService {
   }
 
   static playTrack(track: PlaylistTrack): void {
+    // Never start another space's track (a late callback from a space you left)
+    if (this.activeSpaceId && track.spaceId !== this.activeSpaceId) return;
     this.init();
     this.currentTrack = track;
     this.currentTime = 0;
@@ -456,7 +496,7 @@ export class PlaylistService {
         track.audioUrl.startsWith('blob:') &&
         !this.liveObjectUrls.has(track.audioUrl)
       ) {
-        const metaKey = getTrackMetaKey(track.title, track.artist);
+        const metaKey = getTrackMetaKey(track.spaceId, track.title, track.artist);
         const memBlob = this.memoryBlobs.get(track.id) || this.memoryBlobs.get(metaKey);
         if (memBlob) {
           track.audioUrl = this.createLiveObjectUrl(memBlob);
@@ -509,7 +549,8 @@ export class PlaylistService {
         const playPromise = this.audio.play();
         if (playPromise && typeof playPromise.catch === 'function') {
           playPromise.catch(() => {
-            this.playTrack(trackRef);
+            // Still the same track? (reset() on leaving the space clears it)
+            if (this.currentTrack?.id === trackRef.id) this.playTrack(trackRef);
           });
         }
         this.isPlaying = true;
@@ -575,6 +616,8 @@ export class PlaylistService {
     this.currentTime = 0;
     this.duration = 0;
     this.playlist = [];
+    this.activeSpaceId = null;
+    this.generation++;
     this.notify();
   }
 
@@ -645,11 +688,12 @@ export class PlaylistService {
       throw new Error('MP3 file is too large. Maximum file size is 25MB.');
     }
 
+    const startedIn = this.generation;
     const objectUrl = this.createLiveObjectUrl(file);
     const cleanTitle = file.name.replace(/\.(mp3|mpeg)$/i, '').replace(/[_-]/g, ' ').trim();
     const resolvedTitle = customTitle?.trim() || cleanTitle || 'Custom Soundtrack';
     const resolvedArtist = customArtist?.trim() || session?.displayName || 'Space Creator';
-    const metaKey = getTrackMetaKey(resolvedTitle, resolvedArtist);
+    const metaKey = getTrackMetaKey(spaceId, resolvedTitle, resolvedArtist);
 
     // 3. Extract duration via pre-loaded Audio element
     let trackDuration = 180;
@@ -755,16 +799,22 @@ export class PlaylistService {
 
     // 6. Save metadata to localStorage (deduplicating any prior entry with same id or title+artist)
     const existing = getLocalCustomTracks(spaceId).filter(
-      (t) => t.id !== newTrack.id && getTrackMetaKey(t.title, t.artist) !== metaKey
+      (t) => t.id !== newTrack.id && getTrackMetaKey(t.spaceId, t.title, t.artist) !== metaKey
     );
     existing.push(newTrack);
     saveLocalCustomTracks(spaceId, existing);
+
+    // Left this space while uploading: it is saved for that space (shows up when you return),
+    // but it must not join, or start playing in, the space you are in now
+    if (this.activeSpaceId !== spaceId && (this.activeSpaceId !== null || this.generation !== startedIn)) {
+      return newTrack;
+    }
 
     // 7. Deduplicate in-memory playlist and start playing immediately
     this.playlist = this.playlist.filter(
       (t) =>
         t.isDefaultPreset ||
-        (t.id !== newTrack.id && getTrackMetaKey(t.title, t.artist) !== metaKey)
+        (t.id !== newTrack.id && getTrackMetaKey(t.spaceId, t.title, t.artist) !== metaKey)
     );
     this.playlist.push(newTrack);
     this.playTrack(newTrack);
@@ -780,7 +830,7 @@ export class PlaylistService {
     session: UserSession | null
   ): Promise<void> {
     const trackToDelete = this.playlist.find((t) => t.id === trackId);
-    const metaKey = trackToDelete ? getTrackMetaKey(trackToDelete.title, trackToDelete.artist) : null;
+    const metaKey = trackToDelete ? getTrackMetaKey(trackToDelete.spaceId, trackToDelete.title, trackToDelete.artist) : null;
 
     if (trackToDelete?.audioUrl?.startsWith('blob:') && typeof URL !== 'undefined') {
       try {
@@ -800,12 +850,12 @@ export class PlaylistService {
       (metaKey &&
         this.currentTrack &&
         !this.currentTrack.isDefaultPreset &&
-        getTrackMetaKey(this.currentTrack.title, this.currentTrack.artist) === metaKey);
+        getTrackMetaKey(this.currentTrack.spaceId, this.currentTrack.title, this.currentTrack.artist) === metaKey);
 
     this.playlist = this.playlist.filter(
       (t) =>
         t.id !== trackId &&
-        (!metaKey || t.isDefaultPreset || getTrackMetaKey(t.title, t.artist) !== metaKey)
+        (!metaKey || t.isDefaultPreset || getTrackMetaKey(t.spaceId, t.title, t.artist) !== metaKey)
     );
 
     if (wasPlayingDeleted) {
@@ -819,7 +869,7 @@ export class PlaylistService {
 
     // Remove from localStorage
     const local = getLocalCustomTracks(spaceId).filter(
-      (t) => t.id !== trackId && (!metaKey || getTrackMetaKey(t.title, t.artist) !== metaKey)
+      (t) => t.id !== trackId && (!metaKey || getTrackMetaKey(t.spaceId, t.title, t.artist) !== metaKey)
     );
     saveLocalCustomTracks(spaceId, local);
 
@@ -850,5 +900,6 @@ export class PlaylistService {
 
   private static notify() {
     if (this.onStateChanged) this.onStateChanged();
+    this.emitTime();
   }
 }

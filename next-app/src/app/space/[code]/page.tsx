@@ -16,7 +16,8 @@ import { LiveKitService } from '@/lib/services/livekit';
 import { ChatService } from '@/lib/services/chat';
 import { E2EEManager } from '@/lib/services/e2eeManager';
 import { EncryptionDetailsModal } from '@/components/dashboard/EncryptionDetailsModal';
-import { PlaylistService } from '@/lib/services/playlist';
+import { PlaylistService, formatTrackTime } from '@/lib/services/playlist';
+import { PlaylistProgress } from '@/components/world/PlaylistProgress';
 import { ChatMessageModel } from '@/lib/models/chat';
 import { removeRealtimeChannel } from '@/lib/supabase';
 import { GameCanvas } from '@/game/GameCanvas';
@@ -197,8 +198,6 @@ export default function WorldPage({ params }: { params: Promise<{ code: string }
     volume: PlaylistService.volume,
     isMuted: PlaylistService.isMuted,
     isLooping: PlaylistService.isLooping,
-    currentTime: PlaylistService.currentTime,
-    duration: PlaylistService.duration,
     playlist: PlaylistService.playlist,
   });
 
@@ -208,11 +207,8 @@ export default function WorldPage({ params }: { params: Promise<{ code: string }
   const [isUploadingTrack, setIsUploadingTrack] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const playlistModalOpenRef = useRef(playlistModalOpen);
-  useEffect(() => {
-    playlistModalOpenRef.current = playlistModalOpen;
-  }, [playlistModalOpen]);
 
+  // Playback position is not page state: <PlaylistProgress> subscribes to it on its own.
   useEffect(() => {
     const updateState = () => {
       setPlaylistState({
@@ -221,32 +217,15 @@ export default function WorldPage({ params }: { params: Promise<{ code: string }
         volume: PlaylistService.volume,
         isMuted: PlaylistService.isMuted,
         isLooping: PlaylistService.isLooping,
-        currentTime: PlaylistService.currentTime,
-        duration: PlaylistService.duration,
         playlist: [...PlaylistService.playlist],
       });
     };
 
     PlaylistService.onStateChanged = updateState;
-    PlaylistService.onTimeUpdate = (curr, dur) => {
-      if (!playlistModalOpenRef.current) return;
-      setPlaylistState((prev) => {
-        if (Math.floor(prev.currentTime) === Math.floor(curr) && prev.duration === dur) {
-          return prev;
-        }
-        return {
-          ...prev,
-          currentTime: curr,
-          duration: dur,
-        };
-      });
-    };
-
     updateState();
 
     return () => {
       PlaylistService.onStateChanged = undefined;
-      PlaylistService.onTimeUpdate = undefined;
     };
   }, []);
 
@@ -283,13 +262,6 @@ export default function WorldPage({ params }: { params: Promise<{ code: string }
     } finally {
       setIsUploadingTrack(false);
     }
-  };
-
-  const formatAudioTime = (seconds: number) => {
-    if (isNaN(seconds) || seconds < 0) return '00:00';
-    const m = Math.floor(seconds / 60);
-    const s = Math.floor(seconds % 60);
-    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
   // World Map Fast Travel / Teleport Modal State
@@ -1117,14 +1089,7 @@ export default function WorldPage({ params }: { params: Promise<{ code: string }
     );
   }
 
-  const openPlaylist = () => {
-    setPlaylistState((prev) => ({
-      ...prev,
-      currentTime: PlaylistService.currentTime,
-      duration: PlaylistService.duration,
-    }));
-    setPlaylistModalOpen(true);
-  };
+  const openPlaylist = () => setPlaylistModalOpen(true);
 
   // Everything the phone layout moves out of the top bar and dock
   const moreItems: MoreSheetItem[] = [
@@ -1848,6 +1813,7 @@ export default function WorldPage({ params }: { params: Promise<{ code: string }
         isOpen={playlistModalOpen}
         onClose={() => setPlaylistModalOpen(false)}
         title="Space Soundtrack & Music Studio"
+        blurBackdrop={false}
       >
         <div className={styles.playlistModalWrapper}>
           {/* 1. Hero Deck: Now Playing */}
@@ -1910,22 +1876,7 @@ export default function WorldPage({ params }: { params: Promise<{ code: string }
             </div>
 
             {/* Progress Scrubber */}
-            <div className={styles.progressContainer}>
-              <input
-                type="range"
-                className={styles.progressSlider}
-                min={0}
-                max={playlistState.duration || 100}
-                value={playlistState.currentTime || 0}
-                disabled={!isMapOwner}
-                onChange={(e) => isMapOwner && PlaylistService.seek(Number(e.target.value))}
-                aria-label="Track progress"
-              />
-              <div className={styles.timeRow}>
-                <span>{formatAudioTime(playlistState.currentTime)}</span>
-                <span>{formatAudioTime(playlistState.duration)}</span>
-              </div>
-            </div>
+            <PlaylistProgress canSeek={isMapOwner} />
 
             {/* Main Playback Controls */}
             <div className={styles.controlsRow}>
@@ -2170,7 +2121,7 @@ export default function WorldPage({ params }: { params: Promise<{ code: string }
 
                     <div className={styles.trackItemRight}>
                       <span className={styles.trackDuration}>
-                        {formatAudioTime(track.durationSeconds)}
+                        {formatTrackTime(track.durationSeconds)}
                       </span>
                       {isMapOwner && !track.isDefaultPreset && (
                         <button

@@ -70,6 +70,8 @@ import { defaultHQ } from '../src/lib/models/space';
 
 describe('Sound Tripping & MP3 Upload Studio', () => {
   beforeEach(() => {
+    // A clean start, like entering a space (no space active, nothing queued)
+    PlaylistService.reset();
     PlaylistService.stop();
     PlaylistService.playlist = [];
     PlaylistService.currentTrack = null;

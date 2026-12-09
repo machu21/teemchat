@@ -1,4 +1,5 @@
 import { SILENCE, spatialMix, type Ambience, type SoundEvent, type SoundId } from '../feedback';
+import { SurvivalMusic } from './survivalMusic';
 
 // ============================================================
 // ZOMBIE MODE — SOUND (Web Audio synthesis, no audio files)
@@ -18,6 +19,8 @@ export interface AudioSettings {
   volume: number;
   sfx: boolean;
   ambience: boolean;
+  /** The generative soundtrack (survivalMusic.ts). */
+  music: boolean;
 }
 
 type Voice = (a: SurvivalAudio, out: AudioNode, t: number, v: number) => void;
@@ -157,14 +160,26 @@ interface Loop {
 }
 
 export class SurvivalAudio {
+  /**
+   * The one SurvivalAudio allowed to make sound. A game that starts survival audio
+   * silences any other (a remount, a second game in a fast space switch), so two
+   * soundtracks or two sets of ambience never play over each other.
+   */
+  private static audible: SurvivalAudio | null = null;
+
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private sfxBus: GainNode | null = null;
   private ambBus: GainNode | null = null;
+  private musicBus: GainNode | null = null;
+  private music: SurvivalMusic | null = null;
+  /** The space's playlist is playing: the soundtrack steps aside so two musics don't clash. */
+  private musicDucked = false;
+  private lastAmbienceAt = 0;
   private noiseBuf: AudioBuffer | null = null;
   private loops: Partial<Record<'rain' | 'wind' | 'engine' | 'heli' | 'gen' | 'fire', Loop>> = {};
   private nextBeat = 0;
-  private settings: AudioSettings = { volume: 0.7, sfx: true, ambience: true };
+  private settings: AudioSettings = { volume: 0.7, sfx: true, ambience: true, music: true };
   private seed = 7;
   /** Per-sound cooldowns so a crowd doesn't machine-gun the same sample. */
   private lastPlayed = new Map<SoundId, number>();
@@ -181,11 +196,33 @@ export class SurvivalAudio {
     this.master.gain.setTargetAtTime(s.volume, t, 0.05);
     this.sfxBus.gain.setTargetAtTime(s.sfx ? 1 : 0, t, 0.05);
     this.ambBus.gain.setTargetAtTime(s.ambience ? 1 : 0, t, 0.05);
+    this.applyMusicLevel();
+  }
+
+  /** Fades the soundtrack out while the space's own playlist plays, and back in after. */
+  setMusicDucked(ducked: boolean) {
+    if (ducked === this.musicDucked) return;
+    this.musicDucked = ducked;
+    this.applyMusicLevel();
+  }
+
+  private applyMusicLevel() {
+    if (!this.ctx || !this.musicBus) return;
+    const on = this.settings.music && !this.musicDucked;
+    this.musicBus.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, on ? 1.5 : 0.4);
+  }
+
+  /** The soundtrack's current layer levels and tempo (for tests and the perf overlay). */
+  get musicMix() {
+    return this.music?.mix ?? null;
   }
 
   /** Call from a user gesture (key / pointer): browsers only allow audio after one. */
   unlock() {
     if (typeof window === 'undefined') return;
+    const other = SurvivalAudio.audible;
+    if (other && other !== this) other.stop();
+    SurvivalAudio.audible = this;
     if (!this.ctx) {
       const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Ctor) return;
@@ -197,8 +234,12 @@ export class SurvivalAudio {
       this.master = this.ctx.createGain();
       this.sfxBus = this.ctx.createGain();
       this.ambBus = this.ctx.createGain();
+      this.musicBus = this.ctx.createGain();
+      this.musicBus.gain.value = 0;
       this.sfxBus.connect(this.master);
       this.ambBus.connect(this.master);
+      this.musicBus.connect(this.master);
+      this.music = new SurvivalMusic(this.ctx, this.musicBus);
       this.master.connect(this.ctx.destination);
       this.setSettings(this.settings);
       this.buildLoops();
@@ -239,6 +280,10 @@ export class SurvivalAudio {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     const t = ctx.currentTime;
+    const dt = this.lastAmbienceAt > 0 ? Math.min(0.5, t - this.lastAmbienceAt) : 0;
+    this.lastAmbienceAt = t;
+    // Skip scheduling notes nobody will hear (muted, or the playlist is on)
+    this.music?.update(this.settings.music && !this.musicDucked ? a.mood : null, dt);
     const set = (loop: Loop | undefined, level: number) => loop?.gain.gain.setTargetAtTime(level, t, 0.25);
     const shelter = a.sheltered ? 0.35 : 1;
     set(this.loops.rain, a.rain * 0.22 * shelter);
@@ -265,11 +310,15 @@ export class SurvivalAudio {
 
   /** Silence everything (leaving survival mode). */
   stop() {
+    if (SurvivalAudio.audible === this) SurvivalAudio.audible = null;
     if (!this.ctx) return;
     this.setAmbience(SILENCE);
     const ctx = this.ctx;
     this.ctx = null;
     this.loops = {};
+    this.music = null;
+    this.musicBus = null;
+    this.lastAmbienceAt = 0;
     ctx.close().catch(() => {});
   }
 

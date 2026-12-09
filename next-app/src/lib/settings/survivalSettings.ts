@@ -12,6 +12,8 @@ export interface SurvivalSettings {
   volume: number;
   sfx: boolean;
   ambience: boolean;
+  /** The survival soundtrack (fades out by itself while the space playlist plays). */
+  music: boolean;
   /** Screen shake on hits and crashes (off for motion sensitivity). */
   shake: boolean;
   /** Floating damage / pickup numbers. */
@@ -20,7 +22,7 @@ export interface SurvivalSettings {
   perf: boolean;
 }
 
-export const DEFAULT_SURVIVAL_SETTINGS: SurvivalSettings = { version: 1, volume: 0.7, sfx: true, ambience: true, shake: true, numbers: true, perf: false };
+export const DEFAULT_SURVIVAL_SETTINGS: SurvivalSettings = { version: 1, volume: 0.7, sfx: true, ambience: true, music: true, shake: true, numbers: true, perf: false };
 
 export const SURVIVAL_SETTINGS_KEY = 'teemchat.survival.settings.v1';
 
@@ -31,7 +33,7 @@ export function parseSurvivalSettings(raw: unknown): SurvivalSettings {
   const r = raw as Record<string, unknown>;
   const bool = (k: keyof SurvivalSettings) => (typeof r[k] === 'boolean' ? (r[k] as boolean) : (d[k] as boolean));
   const volume = typeof r.volume === 'number' && Number.isFinite(r.volume) ? Math.max(0, Math.min(1, r.volume)) : d.volume;
-  return { version: 1, volume, sfx: bool('sfx'), ambience: bool('ambience'), shake: bool('shake'), numbers: bool('numbers'), perf: bool('perf') };
+  return { version: 1, volume, sfx: bool('sfx'), ambience: bool('ambience'), music: bool('music'), shake: bool('shake'), numbers: bool('numbers'), perf: bool('perf') };
 }
 
 export function loadSurvivalSettings(): SurvivalSettings {

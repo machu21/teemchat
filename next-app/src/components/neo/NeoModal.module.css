@@ -2,13 +2,21 @@
   position: fixed;
   inset: 0;
   background-color: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
   padding: 16px;
   animation: fadeIn 0.15s ease-out;
+}
+
+.overlayBlur {
+  backdrop-filter: blur(4px);
+}
+
+/* Over the live game canvas: no blur (it is redone every frame), a bit darker instead */
+.overlaySolid {
+  background-color: rgba(0, 0, 0, 0.7);
 }
 
 .modalContainer {

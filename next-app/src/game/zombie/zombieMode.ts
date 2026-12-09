@@ -162,6 +162,7 @@ import {
 import { BAIT_ITEMS, CROPS, CROP_IDS, FISH, FISHING, FORAGE, castLine, forage, stageOf, type ForageGround } from './survival/food';
 import { TRUNK_ID_BASE, VehicleSystem } from './vehicleSystem';
 import { FeedbackLayer, NoticeLog, SILENCE, Shake, proximity, type Ambience, type SoundEvent, type SoundId } from './feedback';
+import { dangerLevel } from './audio/survivalMusic';
 import { PLAYER_SAVE_VERSION, WORLD_SAVE_VERSION, type PlayerSave, type WorldSave } from './persistence';
 import { NORMAL_RULES, applyRules, sameRules, sanitizeRules, type WorldRules } from './survival/balance';
 import { HostGuard } from './hostGuard';
@@ -3610,6 +3611,7 @@ export class ZombieMode {
       helicopter: w.helicopter ? proximity(Math.hypot(w.helicopter.x - fx, w.helicopter.y - fy), 1800) : 0,
       generator: proximity(nearest(this.powerSources), 260),
       fire: proximity(nearest(this.fires), 180),
+      mood: { night: 1 - this.tod.light, danger: dangerLevel(this.hunters, this.nearestHunterTiles) },
     };
   }
 

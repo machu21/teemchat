@@ -62,3 +62,6 @@ scratch/
 # Android & Application Binaries
 *.apk
 next-app/public/downloads/*.apk
+
+# Playwright MCP snapshots, logs and screenshots
+.playwright-mcp/

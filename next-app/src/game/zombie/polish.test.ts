@@ -27,6 +27,9 @@ type Priv = {
   shake: Shake;
   vitals: { health: number };
   elapsed: number;
+  hunters: number;
+  nearestHunterTiles: number;
+  deadTimer: number;
   takeDamage(amount: number, effects: never[], source: 'bite' | 'other'): void;
   receiveItem(item: { uid: string; def: string; qty: number }, force: boolean): boolean;
   showToast(text: string, icon: string | null): void;
@@ -168,5 +171,24 @@ describe('ambience', () => {
     expect(mode.ambience().sheltered).toBe(false);
     step(mode, 0.05, { insideBuildingId: buildings[0].id });
     expect(mode.ambience().sheltered).toBe(true);
+  });
+
+  it('gives the soundtrack a mood: night from the light, danger from chasers', () => {
+    const { mode } = makeMode();
+    step(mode, 0.1);
+    const calm = mode.ambience().mood;
+    expect(calm).not.toBeNull();
+    expect(calm!.danger).toBe(0);
+    expect(calm!.night).toBeCloseTo(1 - mode.getTimeOfDay().light);
+    p(mode).hunters = 5;
+    p(mode).nearestHunterTiles = 2;
+    expect(mode.ambience().mood!.danger).toBeGreaterThan(0.7);
+  });
+
+  it('no soundtrack while dead', () => {
+    const { mode } = makeMode();
+    step(mode, 0.1);
+    p(mode).deadTimer = 5;
+    expect(mode.ambience().mood).toBeNull();
   });
 });

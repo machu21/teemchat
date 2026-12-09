@@ -177,7 +177,7 @@ function NoticeList({ log }: { log: NonNullable<ZombieHud['log']> }) {
 }
 
 function SettingsView({ settings, onChange }: { settings: SurvivalSettings; onChange: (s: SurvivalSettings) => void }) {
-  const toggle = (k: 'sfx' | 'ambience' | 'shake' | 'numbers' | 'perf', label: string, hint: string) => (
+  const toggle = (k: 'sfx' | 'ambience' | 'music' | 'shake' | 'numbers' | 'perf', label: string, hint: string) => (
     <label className={styles.settingRow}>
       <input type="checkbox" checked={settings[k]} onChange={(e) => onChange({ ...settings, [k]: e.target.checked })} />
       <span>
@@ -205,6 +205,7 @@ function SettingsView({ settings, onChange }: { settings: SurvivalSettings; onCh
       </label>
       {toggle('sfx', 'Sound effects', 'Gunfire, zombies, doors, engines, pickups')}
       {toggle('ambience', 'Ambience', 'Rain, wind, your heartbeat, engines and generators nearby')}
+      {toggle('music', 'Soundtrack', 'Calm by day, darker at night, tense when you are hunted. Pauses while the space playlist plays')}
       {toggle('shake', 'Screen shake', 'On hits, crashes and explosions (turn off if it bothers you)')}
       {toggle('numbers', 'Floating numbers', 'Damage and pickups over heads')}
       {toggle('perf', 'Performance stats', 'Frame rate, frame time, network traffic and zombie count')}

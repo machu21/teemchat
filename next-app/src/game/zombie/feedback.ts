@@ -7,6 +7,8 @@
 // needs a 2D context.
 // ============================================================
 
+import type { MusicMood } from './audio/survivalMusic';
+
 /** One-shot sounds (synthesized in audio/survivalAudio.ts). */
 export type SoundId =
   | 'shot_light'
@@ -110,9 +112,11 @@ export interface Ambience {
   helicopter: number;
   generator: number;
   fire: number;
+  /** What the soundtrack follows; null = no score (not started, or dead). */
+  mood: MusicMood | null;
 }
 
-export const SILENCE: Ambience = { rain: 0, wind: 0, sheltered: false, engine: null, heartbeat: 0, helicopter: 0, generator: 0, fire: 0 };
+export const SILENCE: Ambience = { rain: 0, wind: 0, sheltered: false, engine: null, heartbeat: 0, helicopter: 0, generator: 0, fire: 0, mood: null };
 
 /** Nearby-source loudness: 1 at the source, 0 at `range` px. */
 export function proximity(d: number, range: number): number {

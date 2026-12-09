@@ -37,6 +37,7 @@ import { CompanionModel } from '@/lib/models/chat';
 import type { CompanionEmote, CompanionMood } from '@/lib/companion/types';
 import { SpaceModel } from '@/lib/models/space';
 import { SpaceService } from '@/lib/services/spaces';
+import { PlaylistService } from '@/lib/services/playlist';
 import { ZombieHud, ZombieMode } from './zombie/zombieMode';
 import { DoorActionType, ZombieSyncService } from '@/lib/services/zombieSync';
 import type { WeaponId } from './zombie/weapons';
@@ -803,7 +804,7 @@ export class WorldGame {
   /** Sound levels and feedback preferences (survival settings panel). */
   zombieSetSurvivalSettings(s: SurvivalSettings) {
     this.survivalSettings = s;
-    this.survivalAudio.setSettings({ volume: s.volume, sfx: s.sfx, ambience: s.ambience });
+    this.survivalAudio.setSettings({ volume: s.volume, sfx: s.sfx, ambience: s.ambience, music: s.music });
     this.zombieMode?.setFeedback({ shake: s.shake, numbers: s.numbers });
   }
 
@@ -840,7 +841,7 @@ export class WorldGame {
       // LB cycles backwards, like Shift with the key
       window.dispatchEvent(new KeyboardEvent(type, { code, key: code, shiftKey: button === 4, bubbles: true, cancelable: true }));
     };
-    if (frame.pressed.length) this.survivalAudio.unlock();
+    if (frame.pressed.length && this.zombieMode) this.survivalAudio.unlock();
     for (const p of frame.pressed) send('keydown', p.action, p.button);
     for (const r of frame.released) send('keyup', r.action, r.button);
   }
@@ -1381,6 +1382,7 @@ export class WorldGame {
       this.tickSaves(this.frameRealDt || dt);
       // Sounds of this frame, placed around you; the ambience follows the world
       this.survivalAudio.play(this.zombieMode.drainSounds(), { x: this.player.x + 16, y: this.player.y + 28 });
+      this.survivalAudio.setMusicDucked(PlaylistService.isPlaying);
       this.survivalAudio.setAmbience(this.zombieMode.ambience());
       // Seated in a vehicle: you are where the car is; getting out puts you beside it
       const seat = this.zombieMode.seat();
