@@ -45,7 +45,8 @@ import { LEGAL } from '@/lib/constants/legal';
 import { BETA_FREE_MEMBERSHIP, PLAN_LIMITS, PLAN_PRICES, TEAM_SEAT_PRICE } from '@/lib/membership';
 import { AI_ADDON_PRICES } from '@/lib/services/billing';
 import { GoogleAuthButton } from '@/components/auth/GoogleAuthButton';
-import { validateBirthDate } from '@/lib/safety/ageBand';
+import { NOT_ELIGIBLE_MESSAGE, isBelowMinimumAge, validateBirthDate } from '@/lib/safety/ageBand';
+import { isAgeBlocked, markAgeBlocked } from '@/lib/safety/ageBlock';
 import { AppIcon } from '@/components/icons/AppIcon';
 import type { IconName } from '@/lib/icons';
 
@@ -264,8 +265,13 @@ export function LandingPageClient({ variant = 'web' }: LandingPageClientProps = 
           setAuthError('Please fill in all fields.');
           return;
         }
+        if (isAgeBlocked()) {
+          setAuthError(NOT_ELIGIBLE_MESSAGE);
+          return;
+        }
         const birthDateError = validateBirthDate(signUpBirthDate);
         if (birthDateError) {
+          if (isBelowMinimumAge(signUpBirthDate)) markAgeBlocked();
           setAuthError(birthDateError);
           return;
         }
@@ -447,7 +453,7 @@ export function LandingPageClient({ variant = 'web' }: LandingPageClientProps = 
                   required
                 />
                 <div id="signup-birth-date-hint" className={styles.birthDateHint}>
-                  Kept private. Under-13 accounts get Family Mode automatically.
+                  Kept private. Other players never see it.
                 </div>
                 <div className={styles.genderSection}>
                   <div className={styles.genderLabel}>SELECT GENDER</div>

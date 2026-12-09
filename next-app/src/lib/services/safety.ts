@@ -4,6 +4,7 @@ import {
   AgeBand,
   DEFAULT_SAFETY_PREFS,
   DmPrivacy,
+  NOT_ELIGIBLE_MESSAGE,
   SafetyPrefs,
   ageBandFromBirthDate,
   isAgeBand,
@@ -146,7 +147,9 @@ export class SafetyService {
       return {
         error: /already set/i.test(error.message)
           ? 'Your birth date is already saved.'
-          : 'Could not save your birth date. Please try again.',
+          : /not eligible/i.test(error.message)
+            ? NOT_ELIGIBLE_MESSAGE
+            : 'Could not save your birth date. Please try again.',
       };
     }
     return { safety: parseSafety(data) };

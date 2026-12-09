@@ -1,7 +1,9 @@
 /**
- * Age bands and the Family Mode restrictions derived from them.
+ * Age bands and the restrictions derived from them.
  * Mirrors private.age_band_of() in supabase/migrations/20261110_safety_family_mode.sql:
  * the database is the source of truth, this copy drives the UI.
+ * Under-13s are not allowed (see MIN_ACCOUNT_AGE): sign-up and the age gate refuse
+ * them, so 'child' and Family Mode remain only as a fail-safe.
  */
 
 export type AgeBand = 'child' | 'teen' | 'adult' | 'unknown';
@@ -57,12 +59,28 @@ export function ageOn(birthDate: string, now: Date = new Date()): number | null 
   return age;
 }
 
+/** TeemChat does not allow accounts for anyone under this age. */
+export const MIN_ACCOUNT_AGE = 13;
+
+/**
+ * Neutral refusal shown to anyone under MIN_ACCOUNT_AGE. It deliberately does not
+ * name the age, so it doesn't invite a retry with an older date.
+ */
+export const NOT_ELIGIBLE_MESSAGE = "Sorry, you can't use TeemChat.";
+
+/** True for a valid birth date that is under MIN_ACCOUNT_AGE. */
+export function isBelowMinimumAge(birthDate: string, now: Date = new Date()): boolean {
+  const age = ageOn(birthDate, now);
+  return age !== null && age >= MIN_AGE && age < MIN_ACCOUNT_AGE;
+}
+
 /** Returns an error message, or null when the date is acceptable. */
 export function validateBirthDate(birthDate: string, now: Date = new Date()): string | null {
   const age = ageOn(birthDate, now);
   if (age === null) return 'Please enter a valid date.';
   if (age < MIN_AGE) return 'Birth date cannot be in the future.';
   if (age > MAX_AGE) return 'Please enter a real birth date.';
+  if (age < MIN_ACCOUNT_AGE) return NOT_ELIGIBLE_MESSAGE;
   return null;
 }
 
@@ -105,7 +123,7 @@ export function restrictionsFor(band: AgeBand, prefs: SafetyPrefs = DEFAULT_SAFE
 }
 
 export const AGE_BAND_LABEL: Record<AgeBand, string> = {
-  child: 'Under 13 · Family Mode',
+  child: 'Under 13',
   teen: 'Teen (13–17)',
   adult: 'Adult (18+)',
   unknown: 'Age not set',

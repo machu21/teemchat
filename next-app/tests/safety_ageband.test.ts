@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   ageBandFromBirthDate,
   ageOn,
+  isBelowMinimumAge,
+  NOT_ELIGIBLE_MESSAGE,
   parseBirthDate,
   restrictionsFor,
   validateBirthDate,
@@ -38,6 +40,17 @@ describe('ageBand', () => {
     expect(validateBirthDate('1890-01-01', NOW)).toMatch(/real/);
     expect(validateBirthDate('2000-13-01', NOW)).toMatch(/valid/);
     expect(validateBirthDate('2000-06-15', NOW)).toBeNull();
+  });
+
+  it('refuses under-13 birth dates with a neutral message', () => {
+    expect(validateBirthDate('2013-11-08', NOW)).toBe(NOT_ELIGIBLE_MESSAGE);
+    expect(validateBirthDate('2020-01-01', NOW)).toBe(NOT_ELIGIBLE_MESSAGE);
+    expect(validateBirthDate('2013-11-07', NOW)).toBeNull();
+    expect(NOT_ELIGIBLE_MESSAGE).not.toMatch(/13/);
+    expect(isBelowMinimumAge('2013-11-08', NOW)).toBe(true);
+    expect(isBelowMinimumAge('2013-11-07', NOW)).toBe(false);
+    expect(isBelowMinimumAge('2027-01-01', NOW)).toBe(false);
+    expect(isBelowMinimumAge('bad', NOW)).toBe(false);
   });
 
   it('locks every restriction on for children regardless of prefs', () => {

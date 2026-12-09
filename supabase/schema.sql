@@ -3064,6 +3064,11 @@ begin
     raise exception 'Invalid birth date';
   end if;
 
+  -- No under-13 accounts (20261125_block_under_13.sql): never store the date.
+  if v_date > (current_date - interval '13 years')::date then
+    raise exception 'Not eligible';
+  end if;
+
   select birth_date into v_existing from public.user_safety where user_id = v_uid;
   if v_existing is not null then
     raise exception 'Birth date already set';
@@ -3072,11 +3077,6 @@ begin
   insert into public.user_safety (user_id, birth_date)
   values (v_uid, v_date)
   on conflict (user_id) do update set birth_date = excluded.birth_date, updated_at = now();
-
-  if private.age_band_of(v_uid) = 'child' then
-    update public.user_safety set chat_filter = true, dm_privacy = 'friends', updated_at = now()
-    where user_id = v_uid;
-  end if;
 
   return public.get_my_safety();
 end;
