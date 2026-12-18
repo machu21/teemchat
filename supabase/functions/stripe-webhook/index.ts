@@ -12,6 +12,9 @@ const endpointSecret = Deno.env.get("STRIPE_WEBHOOK_SECRET") ?? "";
 
 type PlanName = "free" | "plus" | "host" | "team";
 
+// Must match COIN_PACKS in create-checkout-session.
+const COIN_PACK_AMOUNTS: Record<string, number> = { coins_500: 500, coins_1200: 1200, coins_3000: 3000 };
+
 function resolveMembershipPlan(subscription: any): PlanName {
   if (subscription?.status === "canceled") return "free";
 
@@ -137,9 +140,35 @@ serve(async (req: Request) => {
       }
     };
 
+    // Coin packs: one-time payments. grant_stripe_coins is idempotent per
+    // Checkout Session id, so Stripe's retries never double-credit.
+    const grantCoinPack = async (session: StripeSession): Promise<boolean> => {
+      if (session?.metadata?.product !== "coins") return false;
+      if (session.payment_status !== "paid") return true; // async methods: wait for async_payment_succeeded
+      const userId = session.client_reference_id || session.metadata?.userId;
+      const amount = COIN_PACK_AMOUNTS[session.metadata?.pack ?? ""];
+      if (!userId || !amount) {
+        console.error("Coin pack session without user or known pack", session.id);
+        return true;
+      }
+      const { error } = await supabaseAdmin.rpc("grant_stripe_coins", {
+        p_user: userId,
+        p_amount: amount,
+        p_session: session.id,
+      });
+      if (error) throw error;
+      return true;
+    };
+
     switch (event.type) {
+      case "checkout.session.async_payment_succeeded": {
+        await grantCoinPack(event.data.object as StripeSession);
+        break;
+      }
+
       case "checkout.session.completed": {
         const session = event.data.object as StripeSession;
+        if (await grantCoinPack(session)) break;
         const userId = session.client_reference_id || session.metadata?.userId;
         const customerId = session.customer as string;
         const subscriptionId = session.subscription as string;

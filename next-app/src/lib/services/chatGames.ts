@@ -1,4 +1,5 @@
 import { RealtimeChannel } from '@supabase/supabase-js';
+import { pushNotify } from '../push/client';
 import { supabase, removeRealtimeChannel, cleanupExistingChannel } from '../supabase';
 import { rowFromDb, type ChatGameRow, type ChatKind, type GameKind } from '../games/types';
 
@@ -59,6 +60,7 @@ export class ChatGameService {
     });
     const row = firstRow(data);
     if (error || !row) throw new ChatGameError(friendly(error?.message));
+    if (row.status === 'invited' && row.playerTwo) pushNotify('game_invite', row.id);
     return row;
   }
 
@@ -142,7 +144,9 @@ export class ChatGameService {
       p_result: params.finished ? (params.winner ? 'win' : 'draw') : null,
     });
     if (error) throw new ChatGameError(friendly(error.message));
-    return firstRow(data);
+    const row = firstRow(data);
+    if (row && row.status === 'active' && row.currentTurn) pushNotify('game_turn', row.id);
+    return row;
   }
 
   /** Live channel for one game. Always call dispose() when the game closes. */

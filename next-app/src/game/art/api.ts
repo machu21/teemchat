@@ -1,3 +1,4 @@
+import type { HatId } from '@/lib/cosmetics/catalog';
 // Core pixel art API contracts based on Habblaud specification
 // 1 tile = 16px. Top-down 3/4 perspective.
 
@@ -92,6 +93,8 @@ export interface Appearance {
   look: 'f' | 'm';
   facialHair?: FacialHair;
   bottomStyle?: BottomStyle;
+  /** Shop hat drawn over hair and accessory. */
+  hat?: HatId;
 }
 
 export interface Rect {

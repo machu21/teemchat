@@ -135,6 +135,8 @@
   background-color: var(--card-inner);
   border-top: 2px solid var(--card-border);
   display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   justify-content: center;
 }
 

@@ -1,4 +1,5 @@
 import { AvatarConfig } from '@/lib/models/avatar';
+import { nameTagColors } from '@/lib/cosmetics/catalog';
 import { renderPixelAvatar, AvatarDirection } from '../render/avatar';
 import { isPositionInWater } from '../map/zones';
 import { PresenceOverlayState, danceOffset, renderPresenceOverlay } from '../render/presenceOverlay';
@@ -179,7 +180,8 @@ export class PlayerEntity {
     ctx.fill();
 
     // Pill background: slightly greenish glow if mic is live
-    ctx.fillStyle = this.isMicOn ? 'rgba(16, 36, 24, 0.92)' : 'rgba(24, 24, 27, 0.88)';
+    const tag = nameTagColors(this.avatarConfig.cosmetics?.nametag);
+    ctx.fillStyle = this.isMicOn ? 'rgba(16, 36, 24, 0.92)' : tag?.bg ?? 'rgba(24, 24, 27, 0.88)';
     ctx.beginPath();
     ctx.roundRect(pillX, pillY, pillW, pillH, 8);
     ctx.fill();
@@ -189,8 +191,8 @@ export class PlayerEntity {
       ? 'rgba(34, 197, 94, 0.8)'
       : this.isCameraOn
       ? 'rgba(56, 189, 248, 0.8)'
-      : 'rgba(255, 255, 255, 0.2)';
-    ctx.lineWidth = this.isMicOn || this.isCameraOn ? 1.5 : 1;
+      : tag?.border ?? 'rgba(255, 255, 255, 0.2)';
+    ctx.lineWidth = this.isMicOn || this.isCameraOn || tag ? 1.5 : 1;
     ctx.stroke();
 
     // Circular role badge (C or D)
@@ -209,7 +211,7 @@ export class PlayerEntity {
     // Display Name
     ctx.font = 'bold 10px "Plus Jakarta Sans", monospace, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = tag?.text ?? '#FFFFFF';
     ctx.fillText(this.displayName, pillX + 16, circleCy);
 
     // Live status badges (Mic & Cam icons)

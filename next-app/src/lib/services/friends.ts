@@ -1,4 +1,5 @@
 import { supabase, removeRealtimeChannel, cleanupExistingChannel } from '../supabase';
+import { pushNotify } from '../push/client';
 import { FriendModel, FriendRequestModel } from '../models/social';
 import { AvatarConfig, defaultAvatarConfig, normalizeAvatarConfig } from '../models/avatar';
 import { RealtimeChannel } from '@supabase/supabase-js';
@@ -474,6 +475,7 @@ export class FriendService {
           return { success: false, message: 'Could not send friend request. Please try again.' };
         }
 
+        pushNotify('friend_request', data.id);
         this.broadcastSocialEvent('friend_request', {
           requestId: data.id,
           senderId,

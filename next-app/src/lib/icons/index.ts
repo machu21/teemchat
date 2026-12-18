@@ -7,7 +7,7 @@
 // ============================================================
 
 import {
-  Accessibility, AlarmClock, Blocks, Grid3x3,
+  Accessibility, AlarmClock, Blocks, Grid3x3, Coins, Gift, Tag, WandSparkles,
   RotateCw, Annoyed, Apple, ArrowBigUp, ArrowDown, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUp,
   Armchair, Axe, Backpack, Ban, Bandage, Bed, Bell, BellRing, Biohazard, BookOpen, BookOpenText, Bot, Briefcase,
   Building, Building2, Calendar, Camera, ChartColumn, Check, ChevronLeft, ChevronRight, ChevronsRight, Circle,
@@ -412,6 +412,11 @@ export const ICONS = {
   gauge: Gauge,
   key: KeyRound,
   engine: Cog,
+  // Shop / cosmetics
+  coins: Coins,
+  gift: Gift,
+  tag: Tag,
+  wand: WandSparkles,
 } satisfies Record<string, IconNode>;
 
 export type IconName = keyof typeof ICONS;

@@ -1423,6 +1423,7 @@ export default function WorldPage({ params }: { params: Promise<{ code: string }
           mapTheme={space.mapTheme}
           userId={session.id}
           canSchedule={canEditObjects}
+          isPublicSpace={space.visibility === 'public'}
           safeText={safeText}
           onJoin={meetings.join}
           onOpenNote={(n: MeetingNote) => {

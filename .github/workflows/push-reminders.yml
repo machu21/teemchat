@@ -1,0 +1,30 @@
+# Sends "starting soon" push reminders for events (see next-app/src/app/api/push/reminders).
+# Needs two repository secrets: CRON_SECRET (same value as the CRON_SECRET env
+# var on Vercel) and REMINDERS_URL (e.g. https://www.teemchat.chat/api/push/reminders).
+# Without them the job skips. GitHub may delay scheduled runs by a few minutes;
+# the 15-minute reminder window absorbs that.
+name: Push reminders
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Call the reminders endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          REMINDERS_URL: ${{ secrets.REMINDERS_URL }}
+        run: |
+          if [ -z "$CRON_SECRET" ] || [ -z "$REMINDERS_URL" ]; then
+            echo "CRON_SECRET or REMINDERS_URL not set; skipping."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 60 \
+            -H "Authorization: Bearer $CRON_SECRET" "$REMINDERS_URL"

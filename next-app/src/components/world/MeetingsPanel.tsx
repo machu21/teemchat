@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { NeoModal } from '@/components/neo/NeoModal';
 import { Meeting, MeetingService } from '@/lib/services/meetings';
 import { MeetingNote, MeetingNotesService } from '@/lib/services/meetingNotes';
+import { EventService, type RsvpSummary } from '@/lib/services/events';
+import { RsvpButtons } from './RsvpButtons';
 import { buildIcs, googleCalendarUrl, meetingJoinUrl, outlookCalendarUrl, startsIn } from '@/lib/calendar/ics';
 import { roomById, roomsForMap } from '@/lib/world/rooms';
 import styles from './Boards.module.css';
@@ -17,6 +19,8 @@ interface MeetingsPanelProps {
   userId: string;
   /** Hosts schedule; everyone can see and join. */
   canSchedule: boolean;
+  /** Only public spaces can list meetings in the public events directory. */
+  isPublicSpace?: boolean;
   safeText: (text: string) => string;
   onJoin: (meeting: Meeting) => void;
   onOpenNote: (note: MeetingNote) => void;
@@ -44,6 +48,7 @@ export function MeetingsPanel({
   mapTheme,
   userId,
   canSchedule,
+  isPublicSpace = false,
   safeText,
   onJoin,
   onOpenNote,
@@ -62,6 +67,8 @@ export function MeetingsPanel({
   const [roomId, setRoomId] = useState<string>('');
   const [agenda, setAgenda] = useState('');
   const [saving, setSaving] = useState(false);
+  const [isEvent, setIsEvent] = useState(false);
+  const [rsvps, setRsvps] = useState<Record<string, RsvpSummary>>({});
 
   const rooms = roomsForMap(mapTheme);
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
@@ -71,16 +78,19 @@ export function MeetingsPanel({
     setMeetings(m);
     setNotes(n);
     setLoading(false);
-  }, [spaceId]);
+    setRsvps(await EventService.summaries(m.map((x) => x.id), userId));
+  }, [spaceId, userId]);
 
   useEffect(() => {
     let cancelled = false;
     Promise.all([MeetingService.listUpcoming(spaceId), MeetingNotesService.list(spaceId)])
-      .then(([m, n]) => {
+      .then(async ([m, n]) => {
         if (cancelled) return;
         setMeetings(m);
         setNotes(n);
         setLoading(false);
+        const summary = await EventService.summaries(m.map((x) => x.id), userId);
+        if (!cancelled) setRsvps(summary);
       })
       .catch(() => {
         if (!cancelled) setLoading(false);
@@ -88,7 +98,7 @@ export function MeetingsPanel({
     return () => {
       cancelled = true;
     };
-  }, [spaceId]);
+  }, [spaceId, userId]);
 
   const eventOf = (m: Meeting) => {
     const room = m.roomId ? roomById(mapTheme, m.roomId) : null;
@@ -132,6 +142,7 @@ export function MeetingsPanel({
       startsAt: new Date(when),
       durationMin: duration,
       roomId: roomId || null,
+      isEvent: isPublicSpace && isEvent,
     });
     setSaving(false);
     if (res.error) {
@@ -140,6 +151,7 @@ export function MeetingsPanel({
     }
     setTitle('');
     setAgenda('');
+    setIsEvent(false);
     setMessage('Meeting scheduled. Share the invite from the Upcoming tab.');
     setTab('upcoming');
     refresh().catch(() => {});
@@ -202,13 +214,27 @@ export function MeetingsPanel({
               const status = startsIn(m.startsAt, m.durationMin);
               return (
                 <article key={m.id} className={styles.item}>
-                  <div className={styles.itemTitle}>{safeText(m.title)}</div>
+                  <div className={styles.itemTitle}>
+                    {safeText(m.title)}
+                    {m.isEvent && (
+                      <span className={styles.muted}>
+                        {' · '}
+                        <AppIcon name="globe" /> Public event
+                      </span>
+                    )}
+                  </div>
                   <div className={styles.muted}>
                     {m.startsAt.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                     {' · '}
                     {m.durationMin} min · {room ? <><AppIcon name={room.icon} /> {room.name}</> : 'Anywhere'} · {status}
                   </div>
                   {m.agenda && <div className={styles.muted}>{safeText(m.agenda)}</div>}
+                  <RsvpButtons
+                    meetingId={m.id}
+                    userId={userId}
+                    summary={rsvps[m.id]}
+                    onChange={(id, next) => setRsvps((prev) => ({ ...prev, [id]: next }))}
+                  />
                   <div className={styles.row}>
                     <button type="button" className={`${styles.btn} ${styles.primary}`} onClick={() => onJoin(m)}>
                       <AppIcon name="door" /> {status === 'now' ? 'Join now' : 'Go to room'}
@@ -305,6 +331,19 @@ export function MeetingsPanel({
               onChange={(e) => setAgenda(e.target.value)}
               placeholder="1. Updates  2. Blockers  3. Next steps"
             />
+            {isPublicSpace && (
+              <label className={styles.row} htmlFor="meeting-public-event" style={{ cursor: 'pointer' }}>
+                <input
+                  id="meeting-public-event"
+                  type="checkbox"
+                  checked={isEvent}
+                  onChange={(e) => setIsEvent(e.target.checked)}
+                />
+                <span>
+                  <AppIcon name="globe" /> List in public events, so anyone on TeemChat can find and RSVP
+                </span>
+              </label>
+            )}
             <button type="submit" className={`${styles.btn} ${styles.primary}`} disabled={saving || !title.trim()}>
               {saving ? 'Scheduling…' : <><AppIcon name="calendar" /> Schedule meeting</>}
             </button>

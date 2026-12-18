@@ -1,5 +1,6 @@
 'use client';
 
+import { ShopService } from '@/lib/services/shop';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import styles from './ChatGames.module.css';
 import { AppIcon } from '@/components/icons/AppIcon';
@@ -92,6 +93,22 @@ export function GameOverlay({ gameId, meId, nameOf, avatarOf, onClose, onRematch
       setLive(null);
     };
   }, [gameId, meId, applyRow]);
+
+  // A finished two-player game I won earns coins once (the server checks the
+  // result, ignores repeats and caps rewards per day).
+  const claimedWinRef = useRef<string | null>(null);
+  const wonGameId = row && row.status === 'finished' && row.winner === meId && row.playerTwo ? row.id : null;
+  useEffect(() => {
+    if (!wonGameId || claimedWinRef.current === wonGameId) return;
+    claimedWinRef.current = wonGameId;
+    // No unmount guard: the ref blocks a second claim under StrictMode's
+    // double effect run, so this first request must be allowed to report.
+    ShopService.claimGameWin(wonGameId)
+      .then((granted) => {
+        if (granted > 0) setNotice(`+${granted} coins for the win. Spend them in the Shop.`);
+      })
+      .catch(() => {});
+  }, [wonGameId]);
 
   const subscribe = useCallback((ev: BlockDropEvents) => {
     eventsRef.current = ev;

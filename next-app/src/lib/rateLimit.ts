@@ -35,6 +35,8 @@ export const RATE_LIMITS = {
   GUEST_CREATE: { max: 10, windowMs: 15 * 60 * 1000 } as const,
   // Self-service account deletion (per IP)
   ACCOUNT_DELETE: { max: 3, windowMs: 15 * 60 * 1000 } as const,
+  // Push notification triggers (one per DM / friend request / game move)
+  USER_PUSH_NOTIFY: { max: 40, windowMs: 60 * 1000 } as const,
   // Standard API routes limit
   DEFAULT_API: { max: 60, windowMs: 60 * 1000 } as const,
   // Admin API reading limit

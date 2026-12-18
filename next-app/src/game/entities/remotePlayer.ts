@@ -1,4 +1,5 @@
 import { AvatarConfig } from '@/lib/models/avatar';
+import { nameTagColors } from '@/lib/cosmetics/catalog';
 import { renderPixelAvatar, AvatarDirection } from '../render/avatar';
 import { isPositionInWater } from '../map/zones';
 import { PresenceOverlayState, danceOffset, renderPresenceOverlay } from '../render/presenceOverlay';
@@ -166,13 +167,14 @@ export class RemotePlayerEntity {
     ctx.roundRect(pillX + 1, pillY + 1, pillW, pillH, 8);
     ctx.fill();
 
-    ctx.fillStyle = 'rgba(24, 24, 27, 0.88)';
+    const tag = nameTagColors(this.avatarConfig.cosmetics?.nametag);
+    ctx.fillStyle = tag?.bg ?? 'rgba(24, 24, 27, 0.88)';
     ctx.beginPath();
     ctx.roundRect(pillX, pillY, pillW, pillH, 8);
     ctx.fill();
 
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = tag?.border ?? 'rgba(255, 255, 255, 0.2)';
+    ctx.lineWidth = tag ? 1.5 : 1;
     ctx.stroke();
 
     const circleCx = pillX + 8;
@@ -189,7 +191,7 @@ export class RemotePlayerEntity {
 
     ctx.font = 'bold 10px "Plus Jakarta Sans", monospace, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = tag?.text ?? '#FFFFFF';
     ctx.fillText(this.displayName, pillX + 16, circleCy);
   }
 

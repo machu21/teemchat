@@ -12,6 +12,8 @@ export interface Meeting {
   startsAt: Date;
   durationMin: number;
   createdBy: string | null;
+  /** Listed in the public "Upcoming events" directory (public spaces only). */
+  isEvent: boolean;
 }
 
 export interface MeetingWithSpace extends Meeting {
@@ -28,10 +30,17 @@ interface MeetingRow {
   starts_at: string;
   duration_min: number;
   created_by: string | null;
+  is_event?: boolean | null;
   spaces?: { name?: string; slug?: string | null } | null;
 }
 
-const COLUMNS = 'id, space_id, room_id, title, agenda, starts_at, duration_min, created_by';
+const BASE_COLUMNS = 'id, space_id, room_id, title, agenda, starts_at, duration_min, created_by';
+const COLUMNS = `${BASE_COLUMNS}, is_event`;
+
+/** Postgres "undefined column": the events migration isn't applied yet. */
+export function isMissingColumn(error: { code?: string } | null | undefined): boolean {
+  return error?.code === '42703';
+}
 
 function toMeeting(r: MeetingRow): Meeting {
   return {
@@ -43,6 +52,7 @@ function toMeeting(r: MeetingRow): Meeting {
     startsAt: new Date(r.starts_at),
     durationMin: Number(r.duration_min) || 30,
     createdBy: r.created_by,
+    isEvent: Boolean(r.is_event),
   };
 }
 
@@ -52,6 +62,8 @@ export interface MeetingInput {
   startsAt: Date;
   durationMin: number;
   roomId: string | null;
+  /** List in the public events directory. */
+  isEvent?: boolean;
 }
 
 /** Client-side validation mirroring the table checks. Returns an error or null. */
@@ -80,15 +92,18 @@ export class MeetingService {
   static async listUpcoming(spaceId: string): Promise<Meeting[]> {
     if (!UUID_REGEX.test(spaceId)) return [];
     const since = new Date(Date.now() - 8 * 60 * 60_000).toISOString();
-    const { data, error } = await supabase
-      .from('space_meetings')
-      .select(COLUMNS)
-      .eq('space_id', spaceId)
-      .gte('starts_at', since)
-      .order('starts_at', { ascending: true })
-      .limit(50);
+    const query = (cols: string) =>
+      supabase
+        .from('space_meetings')
+        .select(cols)
+        .eq('space_id', spaceId)
+        .gte('starts_at', since)
+        .order('starts_at', { ascending: true })
+        .limit(50);
+    let { data, error } = await query(COLUMNS);
+    if (isMissingColumn(error)) ({ data, error } = await query(BASE_COLUMNS));
     if (error || !data) return [];
-    return upcomingOnly((data as MeetingRow[]).map(toMeeting));
+    return upcomingOnly((data as unknown as MeetingRow[]).map(toMeeting));
   }
 
   /** Upcoming meetings across the spaces I'm a member of (dashboard). */
@@ -98,16 +113,19 @@ export class MeetingService {
     const spaceIds = (memberships as { space_id: string }[] | null)?.map((m) => m.space_id) ?? [];
     if (spaceIds.length === 0) return [];
     const since = new Date(Date.now() - 8 * 60 * 60_000).toISOString();
-    const { data, error } = await supabase
-      .from('space_meetings')
-      .select(`${COLUMNS}, spaces(name, slug)`)
-      .in('space_id', spaceIds.slice(0, 100))
-      .gte('starts_at', since)
-      .order('starts_at', { ascending: true })
-      .limit(20);
+    const query = (cols: string) =>
+      supabase
+        .from('space_meetings')
+        .select(`${cols}, spaces(name, slug)`)
+        .in('space_id', spaceIds.slice(0, 100))
+        .gte('starts_at', since)
+        .order('starts_at', { ascending: true })
+        .limit(20);
+    let { data, error } = await query(COLUMNS);
+    if (isMissingColumn(error)) ({ data, error } = await query(BASE_COLUMNS));
     if (error || !data) return [];
     return upcomingOnly(
-      (data as MeetingRow[]).map((r) => ({
+      (data as unknown as MeetingRow[]).map((r) => ({
         ...toMeeting(r),
         spaceName: r.spaces?.name || 'Space',
         spaceSlug: r.spaces?.slug ?? null,
@@ -117,7 +135,10 @@ export class MeetingService {
 
   static async get(meetingId: string): Promise<Meeting | null> {
     if (!UUID_REGEX.test(meetingId)) return null;
-    const { data, error } = await supabase.from('space_meetings').select(COLUMNS).eq('id', meetingId).maybeSingle();
+    let { data, error } = await supabase.from('space_meetings').select(COLUMNS).eq('id', meetingId).maybeSingle();
+    if (isMissingColumn(error)) {
+      ({ data, error } = await supabase.from('space_meetings').select(BASE_COLUMNS).eq('id', meetingId).maybeSingle());
+    }
     if (error || !data) return null;
     return toMeeting(data as MeetingRow);
   }
@@ -135,9 +156,11 @@ export class MeetingService {
         starts_at: input.startsAt.toISOString(),
         duration_min: input.durationMin,
         created_by: userId,
+        ...(input.isEvent ? { is_event: true } : {}),
       })
       .select(COLUMNS)
       .single();
+    if (isMissingColumn(error)) return { error: 'Public events are not available yet. Schedule it without listing it.' };
     if (error || !data) return { error: 'Could not schedule the meeting. Only hosts can schedule.' };
     return { meeting: toMeeting(data as MeetingRow) };
   }

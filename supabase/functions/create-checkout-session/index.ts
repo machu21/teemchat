@@ -28,6 +28,15 @@ const MEMBERSHIP_PLANS = {
   },
 } as const;
 
+// One-time coin packs for the cosmetics shop. Must match COIN_PACKS in
+// next-app/src/lib/cosmetics/catalog.ts and the stripe-webhook.
+const COIN_PACKS = {
+  coins_500: { coins: 500, unitAmount: 199 },
+  coins_1200: { coins: 1200, unitAmount: 399 },
+  coins_3000: { coins: 3000, unitAmount: 899 },
+} as const;
+type CoinPackId = keyof typeof COIN_PACKS;
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -73,6 +82,63 @@ serve(async (req: Request) => {
     }
 
     const body = await req.json().catch(() => ({}));
+
+    // ---- Coin packs: one-time payment, coins granted by the webhook ----
+    if (body.product === "coins") {
+      const packId = String(body.pack ?? "") as CoinPackId;
+      const pack = COIN_PACKS[packId];
+      if (!pack) return jsonResponse({ error: "Unknown coin pack." }, 400);
+
+      const coinOrigins = (Deno.env.get("ALLOWED_REDIRECT_ORIGINS") ?? "https://www.teemchat.chat,https://teemchat.chat")
+        .split(",")
+        .map((o: string) => o.trim().replace(/\/+$/, ""))
+        .filter(Boolean);
+      const origin = req.headers.get("origin") ?? "";
+      const base = coinOrigins.includes(origin) ? origin : coinOrigins[0];
+      const safeUrl = (candidate: unknown, fallback: string): string => {
+        if (typeof candidate === "string") {
+          try {
+            const url = new URL(candidate, base);
+            if (coinOrigins.includes(url.origin)) return url.toString();
+          } catch {
+            // fall through
+          }
+        }
+        return new URL(fallback, base).toString();
+      };
+
+      const { data: subRow } = await supabase
+        .from("user_subscriptions")
+        .select("stripe_customer_id")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      const metadata = { userId: user.id, product: "coins", pack: packId, coins: String(pack.coins) };
+      const session = await stripe.checkout.sessions.create({
+        mode: "payment",
+        ...(subRow?.stripe_customer_id ? { customer: subRow.stripe_customer_id } : { customer_email: user.email }),
+        client_reference_id: user.id,
+        line_items: [
+          {
+            price_data: {
+              currency: "usd",
+              product_data: {
+                name: `${pack.coins.toLocaleString("en-US")} TeemChat coins`,
+                description: "Coins for hats and name tags in the TeemChat shop.",
+              },
+              unit_amount: pack.unitAmount,
+            },
+            quantity: 1,
+          },
+        ],
+        metadata,
+        payment_intent_data: { metadata },
+        success_url: safeUrl(body.successUrl, "/dashboard?shop=success"),
+        cancel_url: safeUrl(body.cancelUrl, "/dashboard?shop=cancel"),
+      } as any);
+      return jsonResponse({ url: session.url, sessionId: session.id }, 200);
+    }
+
     const product: "membership" | "ai_addon" = body.product === "membership" ? "membership" : "ai_addon";
     const interval: "month" | "year" = body.interval === "year" ? "year" : "month";
 

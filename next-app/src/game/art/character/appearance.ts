@@ -8,6 +8,7 @@ import type {
   TopStyle,
 } from '../api';
 import type { AvatarConfig } from '@/lib/models/avatar';
+import { isHatId } from '@/lib/cosmetics/catalog';
 
 export const HAIR_STYLES: readonly HairStyle[] = [
   'short', 'buzz', 'spiky', 'side_part', 'curly', 'afro', 'bob', 'long', 'ponytail', 'bun', 'pigtails', 'mohawk', 'bald', 'wavy',
@@ -124,6 +125,7 @@ export function appearanceKey(a: Appearance): string {
     a.look,
     a.facialHair ?? '-',
     a.bottomStyle ?? '-',
+    a.hat ?? '-',
   ].join('|');
   appearanceKeyCache.set(a, key);
   return key;
@@ -196,6 +198,7 @@ export function configToAppearance(config: AvatarConfig): Appearance {
     look,
     facialHair: config.facialHair || 'none',
     bottomStyle,
+    ...(isHatId(config.cosmetics?.hat) ? { hat: config.cosmetics.hat } : {}),
   };
   configAppearanceCache.set(config, appearance);
   return appearance;

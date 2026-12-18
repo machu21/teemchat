@@ -7,6 +7,7 @@ import { useSessionStore } from '@/stores/session';
 import { FriendService } from '@/lib/services/friends';
 import { NeoButton } from '@/components/neo/NeoButton';
 import { AppIcon } from '@/components/icons/AppIcon';
+import { PushSettingsModal } from '@/components/settings/PushSettingsModal';
 
 export function NotificationBell() {
   const { session } = useSessionStore();
@@ -18,6 +19,7 @@ export function NotificationBell() {
   } = useSocialStore();
 
   const [isOpen, setIsOpen] = useState(false);
+  const [pushOpen, setPushOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const count = incomingRequests.length;
@@ -111,6 +113,19 @@ export function NotificationBell() {
           </div>
 
           <div className={styles.dropFooter}>
+            {session && !session.isGuest && (
+              <NeoButton
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setIsOpen(false);
+                  setPushOpen(true);
+                }}
+                data-testid="open-push-settings"
+              >
+                <AppIcon name="bellRing" /> Push notifications
+              </NeoButton>
+            )}
             <NeoButton
               size="sm"
               variant="ghost"
@@ -124,6 +139,7 @@ export function NotificationBell() {
           </div>
         </div>
       )}
+      {pushOpen && session && <PushSettingsModal userId={session.id} onClose={() => setPushOpen(false)} />}
     </div>
   );
 }

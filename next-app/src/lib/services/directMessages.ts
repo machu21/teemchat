@@ -1,4 +1,5 @@
 import { supabase, cleanupExistingChannel, removeRealtimeChannel } from '../supabase';
+import { pushNotify } from '../push/client';
 import { DirectConversationModel, SocialMessageModel, FriendModel } from '../models/social';
 import { defaultAvatarConfig } from '../models/avatar';
 import { messagePreview } from '../games/types';
@@ -329,6 +330,7 @@ export class DirectMessageService {
       if (!error && data) {
         localMsg.id = data.id;
         localMsg.createdAt = data.created_at;
+        pushNotify('dm', data.id);
 
         // Update buddy conversation preview with zero-knowledge indicator
         await supabase

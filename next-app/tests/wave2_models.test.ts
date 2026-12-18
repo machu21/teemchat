@@ -80,7 +80,7 @@ describe('meetings', () => {
 
   it('keeps only meetings that have not ended, soonest first', () => {
     const m = (id: string, h: number, dur = 30) => ({
-      id, spaceId: SPACE, roomId: null, title: id, agenda: null, createdBy: null,
+      id, spaceId: SPACE, roomId: null, title: id, agenda: null, createdBy: null, isEvent: false,
       startsAt: new Date(Date.UTC(2026, 10, 12, h, 0)), durationMin: dur,
     });
     const list = upcomingOnly([m('later', 15), m('ended', 9), m('running', 11, 120)], now);

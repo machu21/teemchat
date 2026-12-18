@@ -3,6 +3,7 @@ import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { NativeAuthListener } from "@/components/auth/NativeAuthListener";
 import { NativeThemeBars } from "@/components/native/NativeThemeBars";
+import { NativePushTaps } from "@/components/native/NativePushTaps";
 import { AccessibilityBoot } from "@/components/settings/AccessibilitySettings";
 import {
   SITE_NAME,
@@ -105,6 +106,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <NativeAuthListener />
         <NativeThemeBars />
+        <NativePushTaps />
         <AccessibilityBoot />
         {children}
         {(gtmId || gaId) && (

@@ -1517,6 +1517,68 @@ function drawCostume(dc: Dc, costume: CharacterFrameRequest['costume']): void {
   }
 }
 
+/**
+ * Shop hats. Drawn after hair, accessory and costume so they sit on top.
+ * Kept within 3 px above the head so they never clip the 24x34 sprite.
+ */
+function drawHat(dc: Dc): void {
+  const hat = dc.a.hat;
+  if (!hat) return;
+  const { b, r } = dc;
+  const x = HX + r.lean + (r.view === 'side' ? -1 : 0);
+  const y = HY + r.ub + r.hd;
+  switch (hat) {
+    case 'hat_party': {
+      b.set(x + 7, y - 3, '#fde047');
+      b.rect(x + 6, y - 2, 2, 1, '#ec4899');
+      b.rect(x + 5, y - 1, 4, 1, '#f472b6');
+      b.rect(x + 5, y, 4, 1, '#38bdf8');
+      b.rect(x + 4, y + 1, 6, 1, '#ec4899');
+      b.rect(x + 4, y + 2, 6, 1, '#fde047');
+      b.set(x + 6, y + 1, '#fbcfe8');
+      break;
+    }
+    case 'hat_top': {
+      b.rect(x + 3, y - 3, 8, 5, '#1f1f27');
+      b.vline(x + 4, y - 3, y + 1, '#3a3a48');
+      b.hline(x + 3, x + 10, y, '#b91c1c');
+      b.hline(x + 1, x + 12, y + 2, '#16161d');
+      break;
+    }
+    case 'hat_wizard': {
+      b.set(x + 9, y - 3, '#4338ca');
+      b.rect(x + 7, y - 2, 3, 1, '#4f46e5');
+      b.rect(x + 6, y - 1, 4, 1, '#4f46e5');
+      b.rect(x + 5, y, 5, 1, '#4338ca');
+      b.rect(x + 4, y + 1, 7, 1, '#4f46e5');
+      b.set(x + 7, y, '#fde047');
+      b.set(x + 6, y + 1, '#fef9c3');
+      b.hline(x, x + 13, y + 2, '#312e81');
+      break;
+    }
+    case 'hat_crown': {
+      const gold = '#facc15';
+      const deep = '#ca8a04';
+      b.rect(x + 3, y, 8, 3, gold);
+      b.hline(x + 3, x + 10, y + 2, deep);
+      for (const px of [3, 6, 7, 10]) b.set(x + px, y - 1, gold);
+      b.set(x + 3, y - 2, '#fde68a');
+      b.set(x + 10, y - 2, '#fde68a');
+      b.set(x + 7, y + 1, '#dc2626');
+      b.set(x + 4, y + 1, '#2563eb');
+      b.set(x + 9, y + 1, '#16a34a');
+      break;
+    }
+    case 'hat_halo': {
+      b.hline(x + 4, x + 9, y - 3, '#fde047');
+      b.hline(x + 3, x + 4, y - 2, '#facc15');
+      b.hline(x + 9, x + 10, y - 2, '#facc15');
+      b.hline(x + 4, x + 9, y - 1, '#fde68a');
+      break;
+    }
+  }
+}
+
 export function renderCharacter(req: CharacterFrameRequest): BufSprite {
   if (req.dir === 'right') {
     const left = renderCharacter({ ...req, dir: 'left' });
@@ -1545,6 +1607,7 @@ export function renderCharacter(req: CharacterFrameRequest): BufSprite {
     drawHair(dc, 'front');
     drawAccessory(dc);
     drawCostume(dc, req.costume);
+    drawHat(dc);
   };
 
   if (view !== 'side' && r.itemAt) {
@@ -1572,6 +1635,7 @@ export function renderCharacter(req: CharacterFrameRequest): BufSprite {
     drawHair(dc, 'front');
     drawAccessory(dc);
     drawCostume(dc, req.costume);
+    drawHat(dc);
     if (ip && !r.itemBehind) drawItem(dc, ip[0], ip[1]);
     drawArm(dc, r.armB, sr, sleeve, 0, true);
   } else {
@@ -1592,6 +1656,7 @@ export function renderCharacter(req: CharacterFrameRequest): BufSprite {
     drawHair(dc, 'front');
     drawAccessory(dc);
     drawCostume(dc, req.costume);
+    drawHat(dc);
     // Braços cruzados por cima do cabelo comprido que cai no peito (a mão que bate fica visível).
     if (r.crossFront !== null) drawCrossedArms(dc, sr, sleeve, r.crossFront === 1);
     if (ip && !r.itemBehind) {

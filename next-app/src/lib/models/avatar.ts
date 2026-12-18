@@ -1,3 +1,5 @@
+import { normalizeCosmetics, type EquippedCosmetics } from '../cosmetics/catalog';
+
 export type Gender = 'male' | 'female';
 
 export type ExtendedHairStyle =
@@ -44,6 +46,8 @@ export interface AvatarConfig {
   bottomColor?: string;
   shoesColor?: string;
   facialHair?: FacialHair;
+  /** Equipped shop items. The database strips any the user doesn't own. */
+  cosmetics?: EquippedCosmetics;
 }
 
 export const defaultMaleAvatarConfig: AvatarConfig = {
@@ -169,6 +173,7 @@ export function normalizeAvatarConfig(raw: unknown, fallbackGender: Gender = 'ma
   const rawGender = String(r.gender || '').toLowerCase();
   const gender: Gender = rawGender === 'female' ? 'female' : (rawGender === 'male' ? 'male' : fallbackGender);
   const baseDefault = gender === 'female' ? defaultFemaleAvatarConfig : defaultMaleAvatarConfig;
+  const cosmetics = normalizeCosmetics(r.cosmetics);
 
   return {
     gender,
@@ -192,5 +197,6 @@ export function normalizeAvatarConfig(raw: unknown, fallbackGender: Gender = 'ma
     facialHair: (availableFacialHair as readonly string[]).includes(String(r.facialHair))
       ? (r.facialHair as FacialHair)
       : baseDefault.facialHair,
+    ...(cosmetics ? { cosmetics } : {}),
   };
 }

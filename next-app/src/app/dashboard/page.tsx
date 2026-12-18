@@ -49,6 +49,8 @@ import { SafetyGate } from '@/components/safety/SafetyGate';
 import { SafetySettingsModal } from '@/components/settings/SafetySettingsModal';
 import { StatusPicker } from '@/components/world/StatusPicker';
 import { MeetingService, MeetingWithSpace } from '@/lib/services/meetings';
+import { PublicEventsPanel } from '@/components/dashboard/PublicEventsPanel';
+import { ShopModal } from '@/components/shop/ShopModal';
 import { startsIn } from '@/lib/calendar/ics';
 import boardStyles from '@/components/world/Boards.module.css';
 import { isPlayerStatus } from '@/lib/world/emotes';
@@ -91,6 +93,7 @@ export default function DashboardPage() {
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
   const [companionOpen, setCompanionOpen] = useState(false);
   const [safetyOpen, setSafetyOpen] = useState(false);
+  const [shopOpen, setShopOpen] = useState(false);
   const [gamesPickerOpen, setGamesPickerOpen] = useState(false);
   const [soloGame, setSoloGame] = useState<(GameStartOptions & { round: number }) | null>(null);
   const myStatus = isPlayerStatus(session?.status) ? session?.status : 'available';
@@ -253,6 +256,19 @@ export default function DashboardPage() {
     const timer = setTimeout(() => {
       billingReturnHandledRef.current = true;
       openAvatarEditor();
+    }, 0);
+    return () => clearTimeout(timer);
+  });
+
+  // Back from a coin-pack checkout (?shop=success|cancel): reopen the shop. The
+  // webhook credits the coins; the shop reads the wallet when it opens.
+  const shopReturnHandledRef = useRef(false);
+  useEffect(() => {
+    if (shopReturnHandledRef.current || !session || session.isGuest) return;
+    if (!new URLSearchParams(window.location.search).has('shop')) return;
+    const timer = setTimeout(() => {
+      shopReturnHandledRef.current = true;
+      setShopOpen(true);
     }, 0);
     return () => clearTimeout(timer);
   });
@@ -496,6 +512,7 @@ export default function DashboardPage() {
     <div className={styles.page}>
       <SafetyGate userId={session.id} />
       <SafetySettingsModal isOpen={safetyOpen} onClose={() => setSafetyOpen(false)} />
+      {shopOpen && <ShopModal isOpen onClose={() => setShopOpen(false)} />}
       {/* Top Navbar */}
       <header className={styles.header}>
         <button type="button" className={styles.brand} onClick={() => router.push('/')} aria-label="TeemChat home">
@@ -509,6 +526,18 @@ export default function DashboardPage() {
           <StatusPicker status={myStatus} onChange={changeStatus} compact />
 
           <NotificationBell />
+
+          <NeoButton
+            variant="secondary"
+            size="sm"
+            onClick={() => setShopOpen(true)}
+            title="Shop: hats and name tags for your avatar"
+            aria-label="Open Shop"
+            data-testid="open-shop"
+          >
+            <AppIcon name="shoppingBag" />
+            <span className={styles.desktopText}>Shop</span>
+          </NeoButton>
 
           <NeoButton
             variant="secondary"
@@ -638,6 +667,8 @@ export default function DashboardPage() {
             ))}
           </section>
         )}
+
+        {session && !isLocalOnlyGuest && <PublicEventsPanel userId={session.id} />}
 
         {/* Friends & Live Presence Strip */}
         <FriendsHubPanel />

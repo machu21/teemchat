@@ -151,8 +151,9 @@ export function renderAvatarBust(
       seated: false,
     };
     const res = renderCharacter(req);
-    // Crop 20x20 area: x=2, y=3 (top of hair/head), w=20, h=20
-    const cropBuf: PixelBuf = res.buf.crop(2, 3, 20, 20);
+    // Crop 20x20 area: x=2, y=3 (top of hair/head), w=20, h=20. A shop hat
+    // reaches up to 3 px above the head, so start at the sprite top then.
+    const cropBuf: PixelBuf = res.buf.crop(2, app.hat ? 0 : 3, 20, 20);
     const canvas = cropBuf.toCanvas();
     if (canvas) {
       if (bustCache.size > 512) bustCache.clear();
