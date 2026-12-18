@@ -5,7 +5,7 @@ import { NeoModal } from '@/components/neo/NeoModal';
 import { PixelAvatar } from '@/components/neo/PixelAvatar';
 import { AppIcon } from '@/components/icons/AppIcon';
 import { useSessionStore } from '@/stores/session';
-import { useIsIosApp } from '@/lib/platform/nativeApp';
+import { useIsNativeApp } from '@/lib/platform/nativeApp';
 import {
   COIN_PACKS,
   COSMETICS,
@@ -64,7 +64,10 @@ function NameTagPreview({ id, name }: { id: EquippedCosmetics['nametag']; name: 
 
 export function ShopModal({ isOpen, onClose }: ShopModalProps) {
   const { session, updateProfile } = useSessionStore();
-  const isIos = useIsIosApp();
+  // Google Play and the App Store require their own billing for digital goods,
+  // so coin packs (Stripe) are web-only. Don't point to the website either:
+  // both stores treat that as steering.
+  const isNativeApp = useIsNativeApp();
   const [tab, setTab] = useState<CosmeticKind | 'coins'>('hat');
   const [wallet, setWallet] = useState<Wallet>(EMPTY_WALLET);
   const [owned, setOwned] = useState<Set<CosmeticId>>(new Set());
@@ -294,9 +297,9 @@ export function ShopModal({ isOpen, onClose }: ShopModalProps) {
                 Earn coins free: claim the daily reward (bigger with a streak) and win chat games against friends (10 coins
                 each, up to 5 a day).
               </p>
-              {isIos ? (
-                <p className={boardStyles.muted} data-testid="shop-ios-note">
-                  Coin packs can be bought on teemchat.chat. Coins you buy there show up here too.
+              {isNativeApp ? (
+                <p className={boardStyles.muted} data-testid="shop-native-note">
+                  Coin packs aren&apos;t sold in the app.
                 </p>
               ) : (
                 <div className={styles.packs}>
