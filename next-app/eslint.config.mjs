@@ -12,6 +12,11 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Native build output (Gradle / Xcode) and the web copies cap sync makes.
+    "android/**/build/**",
+    "android/app/src/main/assets/**",
+    "ios/App/build/**",
+    "ios/App/App/public/**",
   ]),
 ]);
 
