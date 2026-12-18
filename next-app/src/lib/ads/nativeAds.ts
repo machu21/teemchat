@@ -8,8 +8,9 @@ import { interstitialDue } from './eligibility';
  * AdMob for the Capacitor iOS/Android shell (AdSense is not allowed in WebViews).
  * The plugin is imported lazily so web bundles never load it.
  *
- * Unit ids come from env vars. Without them, debug builds fall back to Google's
- * published test units; release builds show nothing.
+ * Unit ids: an env var wins if set. Otherwise debug builds use Google's
+ * published test units (never tap real ads while testing) and release builds
+ * use TeemChat's own units below; a platform without units shows nothing.
  */
 
 const TEST_UNITS = {
@@ -34,16 +35,30 @@ const ENV_UNITS = {
   },
 } as const;
 
+// TeemChat's AdMob units (app ca-app-pub-2798079938885253~1945091611 on
+// Android). Not secret. iOS has no AdMob app yet.
+const TEEMCHAT_UNITS = {
+  android: {
+    banner: 'ca-app-pub-2798079938885253/7825296221',
+    interstitial: 'ca-app-pub-2798079938885253/3203524931',
+  },
+  ios: {
+    banner: '',
+    interstitial: '',
+  },
+} as const;
+
 const IS_TESTING = process.env.NODE_ENV !== 'production';
 
 type Unit = 'banner' | 'interstitial';
 
 function unitId(unit: Unit): { adId: string; isTesting: boolean } | null {
   const platform = isIosApp() ? 'ios' : 'android';
-  const real = ENV_UNITS[platform][unit];
-  if (real) return { adId: real, isTesting: IS_TESTING };
+  const fromEnv = ENV_UNITS[platform][unit];
+  if (fromEnv) return { adId: fromEnv, isTesting: IS_TESTING };
   if (IS_TESTING) return { adId: TEST_UNITS[platform][unit], isTesting: true };
-  return null;
+  const builtIn = TEEMCHAT_UNITS[platform][unit];
+  return builtIn ? { adId: builtIn, isTesting: false } : null;
 }
 
 type AdMobModule = typeof import('@capacitor-community/admob');
