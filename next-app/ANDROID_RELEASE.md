@@ -42,9 +42,9 @@ Output: `android/app/build/outputs/bundle/release/app-release.aab`
 
 In Play Console: create the app, then go to *Testing > Internal testing* (or
 Production), create a release and upload the `.aab`. Before you can publish,
-Play also needs the store listing, a privacy policy URL, the Data safety form,
-the content rating questionnaire, and a declaration for the microphone
-permission (voice chat).
+Play also needs the store listing, a privacy policy URL, the Data safety form
+and the content rating questionnaire. Copy-ready answers for all of them are in
+`PLAY_STORE_SUBMISSION.md`.
 
 ## Every later update
 
