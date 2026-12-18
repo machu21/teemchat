@@ -140,6 +140,16 @@ serve(async (req: Request) => {
       }
     };
 
+    // The Stripe endpoint renders events in its own API version (2025+ moved
+    // invoice.subscription to invoice.parent.subscription_details and the
+    // period dates off the subscription). Read ids from either shape and
+    // re-fetch subscriptions through the SDK, which is pinned to 2023-10-16.
+    const invoiceSubscriptionId = (invoice: StripeInvoice): string | null => {
+      const ref = invoice?.subscription ?? invoice?.parent?.subscription_details?.subscription ?? null;
+      if (!ref) return null;
+      return typeof ref === "string" ? ref : ref.id ?? null;
+    };
+
     // Coin packs: one-time payments. grant_stripe_coins is idempotent per
     // Checkout Session id, so Stripe's retries never double-credit.
     const grantCoinPack = async (session: StripeSession): Promise<boolean> => {
@@ -243,7 +253,7 @@ serve(async (req: Request) => {
       case "invoice.payment_succeeded":
       case "invoice.payment_failed": {
         const invoice = event.data.object as StripeInvoice;
-        const subscriptionId = invoice.subscription as string;
+        const subscriptionId = invoiceSubscriptionId(invoice);
 
         if (subscriptionId) {
           const subscription = await stripe.subscriptions.retrieve(subscriptionId);
@@ -252,7 +262,10 @@ serve(async (req: Request) => {
 
         // Record or update the invoice log in billing_invoices
         try {
-          let userId = invoice.metadata?.userId || invoice.subscription_details?.metadata?.userId;
+          let userId =
+            invoice.metadata?.userId ||
+            invoice.subscription_details?.metadata?.userId ||
+            invoice.parent?.subscription_details?.metadata?.userId;
           if (!userId && subscriptionId) {
             const { data: sub } = await supabaseAdmin
               .from("user_subscriptions")
@@ -288,7 +301,8 @@ serve(async (req: Request) => {
       }
 
       case "customer.subscription.updated": {
-        const subscription = event.data.object as StripeSubscription;
+        const changed = event.data.object as StripeSubscription;
+        const subscription = await stripe.subscriptions.retrieve(changed.id);
         await applySubscriptionUpdate(subscription);
         break;
       }
