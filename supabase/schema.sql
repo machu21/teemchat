@@ -814,7 +814,7 @@ insert into public.spaces (name, slug, description, category, visibility)
 values (
   'Main Headquarters',
   'main-hq',
-  'Persistent virtual world with Open Lobby, Focus Lab, Conference Room, and Lounge',
+  'TeemChat''s free public hangout. Explore the village, woods, campfire and Crystal Bay beach, and talk to anyone nearby with proximity voice.',
   'Gaming',
   'public'
 )
@@ -824,7 +824,7 @@ insert into public.worlds (name, slug, description, visibility)
 values (
   'Main Headquarters',
   'main-hq',
-  'Persistent virtual world with Open Lobby, Focus Lab, Conference Room, and Lounge',
+  'TeemChat''s free public hangout. Explore the village, woods, campfire and Crystal Bay beach, and talk to anyone nearby with proximity voice.',
   'public'
 )
 on conflict (slug) do nothing;

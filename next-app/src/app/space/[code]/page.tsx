@@ -92,6 +92,8 @@ const TaskBoardModal = nextDynamic(() =>
 );
 import { canHear } from '@/lib/world/rooms';
 import { AppIcon } from '@/components/icons/AppIcon';
+import { SpaceIntro } from '@/components/world/SpaceIntro';
+import { useSpaceIntro } from '@/components/world/SpaceIntroContext';
 import type { IconName } from '@/lib/icons';
 import { useExitInterstitial } from '@/lib/ads/useExitInterstitial';
 
@@ -118,6 +120,8 @@ export default function WorldPage({ params }: { params: Promise<{ code: string }
     process.env.NODE_ENV !== 'production' && searchParams?.get('mode') === 'zombie';
   const resolvedParams = use(params);
   const spaceCode = resolvedParams.code;
+  // Server-built intro for public spaces (null otherwise), shown while the world loads
+  const spaceIntro = useSpaceIntro();
 
   const { session, initSession } = useSessionStore();
 
@@ -1028,8 +1032,12 @@ export default function WorldPage({ params }: { params: Promise<{ code: string }
 
   if (!session || !space || !syncService) {
     return (
-      <div className={styles.loadingScreen}>
-        <div>Entering Virtual Realm...</div>
+      <div className={spaceIntro ? styles.introScreen : styles.loadingScreen}>
+        {spaceIntro ? (
+          <SpaceIntro intro={spaceIntro} status="Entering Virtual Realm..." />
+        ) : (
+          <div>Entering Virtual Realm...</div>
+        )}
         {guestModalOpen && (
           <NeoModal
             isOpen={guestModalOpen}

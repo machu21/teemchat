@@ -1677,6 +1677,12 @@ export function LandingPageClient({ variant = 'web' }: LandingPageClientProps = 
                   </button>
                 </li>
                 <li>
+                  {/* A real link (not router.push) so crawlers can reach the public HQ */}
+                  <Link href="/space/main-hq" className={styles.footerLink}>
+                    Visit TeemChat HQ
+                  </Link>
+                </li>
+                <li>
                   <button
                     type="button"
                     onClick={() => {

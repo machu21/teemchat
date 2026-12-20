@@ -1,0 +1,137 @@
+.intro {
+  max-width: 760px;
+  margin: 0 auto;
+  background-color: var(--card-bg);
+  color: var(--text-main);
+  border: var(--neo-border-width) solid var(--card-border);
+  box-shadow: var(--neo-shadow);
+  border-radius: var(--neo-radius);
+  padding: 24px;
+}
+
+.status {
+  display: inline-block;
+  margin: 0 0 16px;
+  padding: 4px 12px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background-color: var(--cta-btn);
+  color: var(--cta-text);
+  border: 2px solid var(--card-border);
+  border-radius: var(--neo-radius-full);
+}
+
+.title {
+  margin: 0 0 10px;
+  font-size: clamp(1.6rem, 5vw, 2.4rem);
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.lead {
+  margin: 0 0 12px;
+  font-size: 1.05rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.map {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.map svg {
+  flex: 0 0 auto;
+  color: var(--primary);
+}
+
+.heading {
+  margin: 24px 0 12px;
+  font-size: 1.1rem;
+  font-weight: 900;
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  background-color: var(--card-inner);
+  border: 2px solid var(--card-border);
+  border-radius: var(--neo-radius-sm);
+}
+
+.itemIcon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  color: var(--primary);
+  background-color: var(--card-bg);
+  border: 2px solid var(--card-border);
+  border-radius: var(--neo-radius-sm);
+}
+
+.itemTitle {
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.itemText {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.join {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.homeLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 20px;
+  font-weight: 800;
+  color: var(--text-main);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.homeLink:hover {
+  color: var(--primary);
+}
+
+.homeLink:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .intro {
+    padding: 18px;
+  }
+
+  .list {
+    grid-template-columns: 1fr;
+  }
+}
